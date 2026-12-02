@@ -262,25 +262,6 @@
         <!-- 右側欄：專訪問題清單與作答工作區 (佔 8 欄) -->
         <div class="lg:col-span-8 space-y-5">
 
-            <!-- 選手直接作答模式歡迎提示橫幅 (僅在選手模式顯示) -->
-            <div id="athlete-welcome-banner" class="bg-gradient-to-r from-amber-50 via-orange-50/70 to-stone-50 rounded-2xl p-4 sm:p-5 border border-amber-200/80 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div class="flex items-start gap-3.5">
-                    <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm mt-0.5">
-                        <i class="ph-bold ph-hand-waving text-xl"></i>
-                    </div>
-                    <div>
-                        <h3 class="font-serif-tc text-base font-bold text-slate-800">歡迎來到《職人匠心》選手線上專訪！</h3>
-                        <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
-                            請先在左側填寫你的<strong>基本資料</strong>並上傳<strong>比賽與練習照片</strong>，接著在下方逐題寫下你的備賽故事與心得（不需要每一題都填滿，挑最有感觸的題目真誠分享即可！）。
-                        </p>
-                    </div>
-                </div>
-                <button type="button" onclick="openArticleModal()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-1.5 shrink-0">
-                    <i class="ph-bold ph-check-circle text-base"></i>
-                    <span>填寫完畢・預覽專刊</span>
-                </button>
-            </div>
-
             <!-- 階段篩選器與新增題目列 -->
             <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-stone-200/80 flex flex-wrap items-center justify-between gap-3">
                 <!-- 階段篩選按鈕 -->
@@ -315,17 +296,17 @@
                 <!-- 題目卡片由 JavaScript 動態渲染 -->
             </div>
 
-            <!-- 選手自填模式底部大按鈕：完成填寫並一鍵生成PDF寄給老師 -->
+            <!-- 選手自填模式底部大按鈕：先預覽成果 -->
             <div id="athlete-bottom-submit" class="bg-white rounded-2xl p-5 border border-amber-200/80 shadow-sm space-y-4">
                 <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
                     <div class="text-center sm:text-left">
                         <h4 class="font-bold text-slate-800 text-sm sm:text-base">全部填寫並上傳照片完了嗎？</h4>
-                        <p class="text-xs text-slate-500 mt-0.5">點擊下方按鈕，系統將自動產生「含照片的圖文 PDF 專刊」並為您開啟寄信視窗！</p>
+                        <p class="text-xs text-slate-500 mt-0.5">點擊按鈕即可先預覽圖文並茂的專刊排版成果，確認無誤後再一鍵生成 PDF 並寄給老師！</p>
                     </div>
                     <div class="flex flex-col sm:flex-row gap-2.5 w-full sm:w-auto">
-                        <button type="button" onclick="generatePdfAndEmailTeacher()" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-bold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-2 shrink-0 active:scale-95">
-                            <i class="ph-bold ph-paper-plane-tilt text-xl"></i>
-                            <span>🚀 一鍵生成圖文 PDF 並寄給老師</span>
+                        <button type="button" onclick="openArticleModal()" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-2 shrink-0 active:scale-95">
+                            <i class="ph-bold ph-newspaper text-xl"></i>
+                            <span>預覽成果</span>
                         </button>
                     </div>
                 </div>
@@ -1106,10 +1087,8 @@
 ■ 獲獎榮譽：${award}
 ■ 職人金句：「${angle}」
 
-【報紙狂賀標題】
 ${headline}
 
-【專訪引言】
 ${intro}
 
 【專訪 Q&A 完整紀錄】
@@ -1173,7 +1152,6 @@ ${qaText}${photoInfo}
 
                     <!-- 報紙狂賀標題與專訪引言 -->
                     <div style="background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%); border: 1.5px solid #F59E0B; border-radius: 14px; padding: 16px 20px; margin-bottom: 20px; page-break-inside: avoid;">
-                        <div style="display: inline-block; background: #B91C1C; color: #FFFFFF; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; padding: 2px 10px; border-radius: 6px; margin-bottom: 8px;">狂賀捷報｜專訪引言</div>
                         <h2 style="font-family: 'Noto Serif TC', serif; font-size: 18px; font-weight: 900; color: #0F172A; margin: 0 0 10px 0; line-height: 1.45;">${headline}</h2>
                         <p style="font-size: 13.5px; color: #1E293B; margin: 0; white-space: pre-line; line-height: 1.85;">${intro}</p>
                     </div>
@@ -1280,7 +1258,8 @@ ${qaText}${photoInfo}
         // 超級整合功能：一鍵生成「圖文並茂 PDF 專刊」並直接引導/夾帶寄信給老師
         async function generatePdfAndEmailTeacher() {
             const p = appState.profile;
-            const fileName = `嘉義高工專訪_${p.trade || '工科技藝競賽'}_${p.name || '選手'}.pdf`;
+            const rawName = (p.name || '選手').trim().replace(/[\\/:*?"<>|]/g, '');
+            const fileName = `${rawName || '選手'}專訪.pdf`;
             const { teacherEmail, subject, safeBody } = getTeacherEmailPayload();
 
             openArticleModal();
@@ -1295,17 +1274,17 @@ ${qaText}${photoInfo}
             showToast('⏳ 正在將照片與問答排入 PDF 專刊，請稍候...', 'info');
 
             let pdfWrapper = null;
+            let loadingMask = null;
             try {
-                // 建立專屬渲染容器並鎖定於視窗頂端，避免手機捲動導致截圖空白
+                // 建立可見的頂層渲染容器（避免負 z-index 被背景遮擋導致 PDF 空白或損毀）
                 pdfWrapper = document.createElement('div');
                 pdfWrapper.style.position = 'fixed';
                 pdfWrapper.style.top = '0';
                 pdfWrapper.style.left = '0';
                 pdfWrapper.style.width = '760px';
-                pdfWrapper.style.zIndex = '-9999';
-                pdfWrapper.style.opacity = '1';
-                pdfWrapper.style.pointerEvents = 'none';
+                pdfWrapper.style.zIndex = '9998';
                 pdfWrapper.style.backgroundColor = '#FAF8F5';
+                pdfWrapper.style.pointerEvents = 'none';
 
                 const pdfContainer = document.createElement('div');
                 pdfContainer.style.width = '760px';
@@ -1318,7 +1297,16 @@ ${qaText}${photoInfo}
                 pdfWrapper.appendChild(pdfContainer);
                 document.body.appendChild(pdfWrapper);
 
-                // 等待所有照片完全載入與解碼，防止圖片空白
+                // 加上一層遮罩讓使用者看到提示，同時不影響 pdfWrapper 自身的像素繪製
+                loadingMask = document.createElement('div');
+                loadingMask.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:700;';
+                loadingMask.innerHTML = '<span>⏳ 正在產生「' + escapeHTML(fileName) + '」，請稍候...</span>';
+                document.body.appendChild(loadingMask);
+
+                // 等待字型與所有照片完全載入解碼
+                if (document.fonts && document.fonts.ready) {
+                    await document.fonts.ready.catch(() => {});
+                }
                 const imgs = Array.from(pdfContainer.querySelectorAll('img'));
                 await Promise.all(imgs.map(img => {
                     if (img.complete) return Promise.resolve();
@@ -1327,17 +1315,17 @@ ${qaText}${photoInfo}
                         img.onerror = res;
                     });
                 }));
-                await new Promise(r => setTimeout(r, 250));
+                await new Promise(r => setTimeout(r, 300));
 
                 if (typeof html2pdf !== 'undefined') {
                     const opt = {
                         margin: [10, 10, 10, 10],
                         filename: fileName,
-                        image: { type: 'jpeg', quality: 0.90 },
+                        image: { type: 'jpeg', quality: 0.92 },
                         html2canvas: {
-                            scale: 1.3,
+                            scale: 1.5,
                             useCORS: true,
-                            allowTaint: true,
+                            allowTaint: false,
                             scrollX: 0,
                             scrollY: 0,
                             windowWidth: 760,
@@ -1348,13 +1336,20 @@ ${qaText}${photoInfo}
                         pagebreak: { mode: ['css', 'legacy'] }
                     };
 
-                    const pdfBlob = await html2pdf().set(opt).from(pdfContainer).outputPdf('blob');
-                    if (pdfWrapper && pdfWrapper.parentNode) {
-                        pdfWrapper.parentNode.removeChild(pdfWrapper);
+                    // 使用 jsPDF arraybuffer 輸出並明確封裝為標準 PDF Blob，確保檔案完整可開啟
+                    const pdfInstance = await html2pdf().set(opt).from(pdfContainer).toPdf().get('pdf');
+                    const pdfArrayBuffer = pdfInstance.output('arraybuffer');
+                    const pdfBlob = new Blob([pdfArrayBuffer], { type: 'application/pdf' });
+
+                    if (pdfWrapper && pdfWrapper.parentNode) pdfWrapper.parentNode.removeChild(pdfWrapper);
+                    if (loadingMask && loadingMask.parentNode) loadingMask.parentNode.removeChild(loadingMask);
+
+                    if (!pdfBlob || pdfBlob.size < 500) {
+                        throw new Error('生成的 PDF 檔案異常過小');
                     }
 
                     // 1. 手機端優先：直接喚起系統原生分享並夾帶「實體 PDF 檔」
-                    const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+                    const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf', lastModified: Date.now() });
                     if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
                         try {
                             await navigator.share({
@@ -1362,7 +1357,7 @@ ${qaText}${photoInfo}
                                 text: `老師您好，這是我的工科技藝競賽圖文 PDF 專刊，請查收！（老師信箱：${teacherEmail}）`,
                                 files: [pdfFile]
                             });
-                            showToast('✅ 圖文 PDF 專刊已成功分享傳送！', 'success');
+                            showToast(`✅ 「${fileName}」已成功分享傳送！`, 'success');
                             return;
                         } catch (shareErr) {
                             if (shareErr.name === 'AbortError') return;
@@ -1377,7 +1372,7 @@ ${qaText}${photoInfo}
                     document.body.appendChild(a);
                     a.click();
                     document.body.removeChild(a);
-                    setTimeout(() => URL.revokeObjectURL(url), 5000);
+                    setTimeout(() => URL.revokeObjectURL(url), 10000);
 
                     showToast(`✅ 已下載「${fileName}」！正為您開啟信箱，請記得夾帶剛下載的 PDF 檔！`, 'success');
                     setTimeout(() => {
@@ -1385,11 +1380,13 @@ ${qaText}${photoInfo}
                     }, 1000);
                 } else {
                     if (pdfWrapper && pdfWrapper.parentNode) pdfWrapper.parentNode.removeChild(pdfWrapper);
+                    if (loadingMask && loadingMask.parentNode) loadingMask.parentNode.removeChild(loadingMask);
                     window.print();
                 }
             } catch (err) {
                 console.error('PDF 生成失敗:', err);
                 if (pdfWrapper && pdfWrapper.parentNode) pdfWrapper.parentNode.removeChild(pdfWrapper);
+                if (loadingMask && loadingMask.parentNode) loadingMask.parentNode.removeChild(loadingMask);
                 showToast('PDF 生成遇到限制，改為開啟寄信視窗！', 'warning');
                 window.location.href = `mailto:${teacherEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(safeBody)}`;
             } finally {
