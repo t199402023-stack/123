@@ -16,6 +16,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <!-- 引入 LZ-String 壓縮函式庫，支援將表單與連結輕量化分享 -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+    <!-- 引入 html2pdf.js 支援手機與電腦一鍵生成「圖文並茂 PDF 專刊」 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -103,10 +105,6 @@
                 <span id="save-status" class="text-xs text-emerald-400 flex items-center gap-1 hidden lg:flex">
                     <i class="ph-fill ph-check-circle"></i> 已自動儲存
                 </span>
-                <button onclick="openQrModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs sm:text-sm font-bold transition border border-amber-500/40 flex items-center gap-1.5" title="產生專屬 QR Code 給學生掃描">
-                    <i class="ph-bold ph-qr-code text-base"></i>
-                    <span class="hidden sm:inline">產生 QR Code</span>
-                </button>
                 <button onclick="resetAllConfirm()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-medium transition border border-slate-700 flex items-center gap-1.5" title="清空目前資料重新填寫">
                     <i class="ph-bold ph-file-plus"></i>
                     <span class="hidden sm:inline">清空重填</span>
@@ -379,27 +377,25 @@
                 <div id="live-quotes-list" class="space-y-1.5"></div>
             </div>
 
-            <!-- 採訪大綱與筆記卡片列表容器 -->
-            <div id="outline-list" class="space-y-4">
-                <!-- 由 JavaScript 動態渲染大綱卡片 -->
-            </div>
+            <!-- 採訪問題作答卡片清單 -->
+            <div id="outline-list" class="space-y-4"></div>
 
-            <!-- 選手自填模式底部大按鈕：完成填寫並預覽專刊 -->
+            <!-- 選手自填模式底部大按鈕：完成填寫並匯出圖文 PDF -->
             <div id="athlete-bottom-submit" class="bg-white rounded-2xl p-5 border border-amber-200/80 shadow-sm space-y-4">
                 <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
                     <div class="text-center sm:text-left">
-                        <h4 class="font-bold text-slate-800 text-sm sm:text-base">全部填寫完了嗎？</h4>
-                        <p class="text-xs text-slate-500 mt-0.5">點擊按鈕即可直接送出專訪資料，或一鍵複製傳給老師！</p>
+                        <h4 class="font-bold text-slate-800 text-sm sm:text-base">全部填寫並上傳照片完了嗎？</h4>
+                        <p class="text-xs text-slate-500 mt-0.5">先點紅色按鈕「匯出圖文 PDF」，再點藍色按鈕「寄信給老師」並夾帶該 PDF 即可！</p>
                     </div>
                     <div class="flex flex-col sm:flex-row gap-2.5 w-full sm:w-auto">
-                        <button type="button" onclick="submitDirectlyToTeacher()" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-2 shrink-0 active:scale-95">
-                            <i class="ph-bold ph-paper-plane-tilt text-lg"></i>
-                            <span>一鍵直接送出給老師</span>
+                        <button type="button" onclick="exportAndSharePdf()" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-bold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-2 shrink-0 active:scale-95">
+                            <i class="ph-bold ph-file-pdf text-xl"></i>
+                            <span>1. 一鍵匯出圖文 PDF</span>
                         </button>
-                        <button type="button" onclick="openArticleModal()" class="w-full sm:w-auto px-5 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-2 shrink-0 active:scale-95">
-                            <i class="ph-bold ph-newspaper-clipping text-lg"></i>
-                            <span>預覽專刊版面</span>
-                        </button>
+                        <a id="btn-mailto-teacher-bottom" href="mailto:t199402023@cyivs.cy.edu.tw" onclick="prepareMailtoLink(this)" class="w-full sm:w-auto px-5 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-2 shrink-0 active:scale-95">
+                            <i class="ph-bold ph-envelope-simple text-xl"></i>
+                            <span>2. 寄信給老師（自動填信箱）</span>
+                        </a>
                     </div>
                 </div>
             </div>
@@ -410,8 +406,8 @@
                     <div class="flex items-center gap-2">
                         <i class="ph-fill ph-check-circle text-emerald-400 text-xl"></i>
                         <div>
-                            <h3 class="font-serif font-bold text-base sm:text-lg">你的專訪回答已彙整完成！</h3>
-                            <p class="text-[11px] text-slate-300">請點擊下方綠色或深色按鈕，把內容傳給老師</p>
+                            <h3 class="font-serif font-bold text-base sm:text-lg">你的「圖文並茂專刊」已彙整完成！</h3>
+                            <p class="text-[11px] text-slate-300">包含所有上傳照片、圖說與問答，可直接匯出 PDF 傳給老師</p>
                         </div>
                     </div>
                     <button type="button" onclick="closeArticleModal()" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300">
@@ -420,36 +416,45 @@
                 </div>
 
                 <!-- 手機最優先顯眼操作按鈕列 -->
-                <div class="p-4 bg-amber-50 border-b border-amber-200 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <button type="button" onclick="shareArticleMobileNative()" class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm sm:text-base shadow flex items-center justify-center gap-2 active:scale-95">
-                        <i class="ph-bold ph-paper-plane-tilt text-lg"></i>
-                        <span>📱 手機直接傳給老師 (LINE/分享)</span>
+                <div class="p-4 bg-amber-50 border-b border-amber-200 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button type="button" id="btn-export-pdf-main" onclick="exportAndSharePdf()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-bold text-sm shadow flex items-center justify-center gap-2 active:scale-95">
+                        <i class="ph-bold ph-file-pdf text-xl"></i>
+                        <span>1. 匯出圖文 PDF</span>
                     </button>
-                    <button type="button" onclick="copyArticleToClipboard()" class="w-full py-3.5 px-4 rounded-xl bg-craft-navy hover:bg-slate-800 text-amber-300 font-bold text-sm sm:text-base shadow flex items-center justify-center gap-2 active:scale-95">
-                        <i class="ph-bold ph-copy text-lg"></i>
-                        <span>📋 一鍵複製全部回答</span>
-                    </button>
+                    <a id="btn-mailto-teacher-inline" href="mailto:t199402023@cyivs.cy.edu.tw" onclick="prepareMailtoLink(this)" class="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow flex items-center justify-center gap-2 active:scale-95">
+                        <i class="ph-bold ph-envelope-simple text-xl"></i>
+                        <span>2. 打開郵件 App 寄信</span>
+                    </a>
+                    <a id="btn-webgmail-teacher-inline" href="https://mail.google.com/mail/?view=cm&fs=1&to=t199402023@cyivs.cy.edu.tw" target="_blank" rel="noopener noreferrer" onclick="prepareWebGmailLink(this)" class="w-full py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-sm shadow flex items-center justify-center gap-2 active:scale-95">
+                        <i class="ph-bold ph-google-logo text-xl"></i>
+                        <span>電腦網頁版 Gmail</span>
+                    </a>
                 </div>
 
                 <div class="p-4 sm:p-5 space-y-3 bg-slate-50">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-1.5 bg-slate-200/80 p-1 rounded-xl">
-                            <button type="button" id="btn-view-edit" onclick="switchArticleModalTab('edit')" class="px-3 py-1 rounded-lg bg-white text-slate-900 shadow-sm text-xs font-bold">
-                                純文字彙整（可編輯）
-                            </button>
-                            <button type="button" id="btn-view-visual" onclick="switchArticleModalTab('visual')" class="px-3 py-1 rounded-lg text-slate-600 text-xs font-bold">
+                            <button type="button" id="btn-view-visual" onclick="switchArticleModalTab('visual')" class="px-3 py-1 rounded-lg bg-white text-slate-900 shadow-sm text-xs font-bold">
                                 圖文專刊預覽（含照片）
                             </button>
+                            <button type="button" id="btn-view-edit" onclick="switchArticleModalTab('edit')" class="px-3 py-1 rounded-lg text-slate-600 text-xs font-bold">
+                                純文字稿（可編輯）
+                            </button>
                         </div>
-                        <button type="button" onclick="downloadHtmlReportWithPhotos()" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold flex items-center gap-1">
-                            <i class="ph-bold ph-file-html"></i> 存成專刊檔
-                        </button>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="copyArticleToClipboard()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-amber-300 text-xs font-bold flex items-center gap-1">
+                                <i class="ph-bold ph-copy"></i> 複製文字
+                            </button>
+                            <button type="button" onclick="downloadHtmlReportWithPhotos()" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold flex items-center gap-1">
+                                <i class="ph-bold ph-file-html"></i> 存成 HTML 檔
+                            </button>
+                        </div>
                     </div>
 
-                    <textarea id="generated-article-textarea" rows="12"
-                        class="w-full p-4 bg-white border border-slate-200 rounded-xl font-sans text-sm leading-relaxed text-slate-800 focus:outline-none focus:border-amber-500"></textarea>
+                    <div id="visual-article-preview" class="bg-[#FAF8F5] border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-5 text-slate-800"></div>
 
-                    <div id="visual-article-preview" class="hidden bg-[#FAF8F5] border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-5 text-slate-800"></div>
+                    <textarea id="generated-article-textarea" rows="12"
+                        class="hidden w-full p-4 bg-white border border-slate-200 rounded-xl font-sans text-sm leading-relaxed text-slate-800 focus:outline-none focus:border-amber-500"></textarea>
                 </div>
             </div>
 
@@ -520,9 +525,9 @@
                     返回修改內容
                 </button>
                 <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
-                    <button onclick="shareArticleMobileNative()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition flex items-center justify-center gap-1.5 shadow-sm">
-                        <i class="ph-bold ph-paper-plane-tilt text-base"></i> 📱 手機直接傳給老師 (LINE/分享)
-                    </button>
+                    <a href="mailto:t199402023@cyivs.cy.edu.tw" onclick="prepareMailtoLink(this)" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition flex items-center justify-center gap-1.5 shadow-sm">
+                        <i class="ph-bold ph-envelope-simple text-base"></i> ✉️ 打開郵件寄給老師
+                    </a>
                     <button onclick="copyArticleToClipboard()" class="px-4 py-2.5 rounded-xl bg-craft-navy hover:bg-slate-800 text-amber-300 text-sm font-bold transition flex items-center justify-center gap-1.5 shadow-sm">
                         <i class="ph-bold ph-copy text-base"></i> 一鍵複製全部回答
                     </button>
@@ -1720,8 +1725,8 @@
             // 封面主圖展示
             if (coverPhoto) {
                 html += `
-                    <figure class="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm">
-                        <img src="${coverPhoto.dataUrl}" alt="${escapeAttr(coverPhoto.caption || coverPhoto.category)}" class="w-full max-h-[420px] object-cover">
+                    <figure class="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm" style="page-break-inside: avoid;">
+                        <img src="${coverPhoto.dataUrl}" alt="${escapeAttr(coverPhoto.caption || coverPhoto.category)}" class="w-full max-h-[380px] object-contain bg-slate-950">
                         <figcaption class="px-4 py-2.5 bg-slate-900 text-slate-200 text-xs sm:text-sm flex items-center justify-between gap-2">
                             <span><strong class="text-amber-400">［${escapeHTML(coverPhoto.category)}］</strong> ${escapeHTML(coverPhoto.caption || `${name} 決戰全國賽實戰紀錄`)}</span>
                             <span class="text-[11px] text-amber-300 shrink-0">★ 封面主圖</span>
@@ -1732,7 +1737,7 @@
 
             // 採訪導言
             html += `
-                <div class="bg-white p-5 rounded-2xl border border-slate-200/80 leading-relaxed text-sm sm:text-base">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200/80 leading-relaxed text-sm sm:text-base" style="page-break-inside: avoid;">
                     <h2 class="font-serif font-bold text-lg text-[#1E242B] mb-2 flex items-center gap-2">
                         <span class="w-1.5 h-5 bg-amber-600 rounded-full inline-block"></span> 採訪導言
                     </h2>
@@ -1745,7 +1750,7 @@
             // 亮點金句
             if (quotesList.length > 0) {
                 html += `
-                    <div class="bg-amber-50/90 border-l-4 border-amber-600 p-5 rounded-r-2xl space-y-2">
+                    <div class="bg-amber-50/90 border-l-4 border-amber-600 p-5 rounded-r-2xl space-y-2" style="page-break-inside: avoid;">
                         <h3 class="font-bold text-amber-900 text-sm flex items-center gap-1.5">
                             <i class="ph-fill ph-quotes text-amber-600 text-lg"></i> 選手亮點金句精選
                         </h3>
@@ -1767,7 +1772,7 @@
                     const catLabel = (CATEGORY_META[item.category] || CATEGORY_META.tech).label;
                     const noteText = (item.note && item.note.trim()) ? escapeHTML(item.note.trim()).replace(/\n/g, '<br>') : '<span class="text-slate-400">（現場尚未填寫回答筆記）</span>';
                     html += `
-                        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 space-y-2">
+                        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 space-y-2" style="page-break-inside: avoid;">
                             <div class="text-xs font-bold text-amber-700">Q${idx + 1}・${catLabel}</div>
                             <h3 class="font-bold text-slate-900 text-base">${escapeHTML(item.question)}</h3>
                             <p class="text-sm sm:text-base text-slate-700 leading-relaxed pt-1">${noteText}</p>
@@ -1786,8 +1791,8 @@
                         </h2>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             ${otherPhotos.map(ph => `
-                                <figure class="bg-white rounded-xl overflow-hidden border border-slate-200 shadow-sm">
-                                    <img src="${ph.dataUrl}" alt="${escapeAttr(ph.caption || ph.category)}" class="w-full h-52 object-cover">
+                                <figure class="bg-white rounded-xl overflow-hidden border border-slate-200 shadow-sm" style="page-break-inside: avoid;">
+                                    <img src="${ph.dataUrl}" alt="${escapeAttr(ph.caption || ph.category)}" class="w-full h-56 object-contain bg-slate-950">
                                     <figcaption class="p-3 text-xs sm:text-sm text-slate-700">
                                         <span class="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-xs mr-1.5">${escapeHTML(ph.category)}</span>
                                         <span>${escapeHTML(ph.caption || '現場紀實影像')}</span>
@@ -1823,351 +1828,210 @@
         }
 
         function openArticleModal() {
-            try {
-                regenerateArticleText();
-                switchArticleModalTab('edit');
-                const inlineBox = document.getElementById('inline-article-result');
-                if (inlineBox) {
-                    inlineBox.classList.remove('hidden');
-                    setTimeout(() => {
-                        inlineBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }, 80);
-                }
-                const modalBox = document.getElementById('article-modal');
-                if (modalBox) {
-                    modalBox.classList.add('hidden');
-                }
-                showToast('✅ 已為您彙整好全部回答！請點綠色或深色按鈕傳給老師', 'success');
-            } catch (err) {
-                console.error(err);
-                showToast('彙整時發生錯誤：' + err.message, 'warning');
+            const inlineBox = document.getElementById('inline-article-result');
+            const textarea = document.getElementById('generated-article-textarea');
+            if (textarea) {
+                textarea.value = buildArticleDraft();
+            }
+            if (inlineBox) {
+                inlineBox.classList.remove('hidden');
+                switchArticleModalTab('visual');
+                setTimeout(() => {
+                    inlineBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 100);
             }
         }
 
         function closeArticleModal() {
             const inlineBox = document.getElementById('inline-article-result');
             if (inlineBox) inlineBox.classList.add('hidden');
-            const modalBox = document.getElementById('article-modal');
-            if (modalBox) modalBox.classList.add('hidden');
-        }
-
-        function closeArticleModal() {
-            document.getElementById('article-modal').classList.add('hidden');
+            const modal = document.getElementById('article-modal');
+            if (modal) modal.classList.add('hidden');
         }
 
         function regenerateArticleText() {
             const textarea = document.getElementById('generated-article-textarea');
-            if (textarea) {
-                textarea.value = buildArticleDraft();
-            }
+            if (textarea) textarea.value = buildArticleDraft();
             const visualDiv = document.getElementById('visual-article-preview');
             if (visualDiv && !visualDiv.classList.contains('hidden')) {
                 visualDiv.innerHTML = buildVisualArticleHtml();
             }
+            showToast('已重新彙整最新筆記與照片！', 'success');
         }
 
-        // 手機原生分享（可直接喚起 iOS/Android 分享選單傳送到 LINE、Email 或備忘錄）
-        async function shareArticleMobileNative() {
-            const content = document.getElementById('generated-article-textarea').value;
-            const p = appState.profile;
-            const shareTitle = `嘉義高工選手專訪_${p.trade || '工科技藝競賽'}_${p.name || '選手'}`;
-
-            // 先自動幫學生複製一份到剪貼簿當雙重保險
-            copyArticleToClipboard(true);
-
-            if (navigator.share) {
-                try {
-                    await navigator.share({
-                        title: shareTitle,
-                        text: content
-                    });
-                    showToast('✅ 已成功送出分享！', 'success');
-                    return;
-                } catch (err) {
-                    if (err.name === 'AbortError') return;
-                }
-            }
-            // 若桌機或不支援原生分享，則顯示已複製提示並引導貼上
-            showToast('✅ 已幫您一鍵複製全部回答！請直接打開 LINE 貼上傳給老師即可', 'success');
-        }
-
-        function copyArticleToClipboard(silent = false) {
+        function copyArticleToClipboard() {
             const textarea = document.getElementById('generated-article-textarea');
-            const text = textarea.value;
-
-            // 建立相容 iPhone Safari 與 Android Chrome 的隱藏複製框
-            const tempInput = document.createElement('textarea');
-            tempInput.value = text;
-            tempInput.setAttribute('readonly', '');
-            tempInput.style.position = 'fixed';
-            tempInput.style.top = '0';
-            tempInput.style.left = '-9999px';
-            document.body.appendChild(tempInput);
-            tempInput.focus();
-            tempInput.select();
-            tempInput.setSelectionRange(0, 999999);
-
-            let copied = false;
+            const textToCopy = (textarea && textarea.value) ? textarea.value : buildArticleDraft();
+            const tempArea = document.createElement('textarea');
+            tempArea.value = textToCopy;
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            tempArea.setSelectionRange(0, 99999);
             try {
-                copied = document.execCommand('copy');
-            } catch (err) {
-                copied = false;
+                document.execCommand('copy');
+                showToast('已一鍵複製全部專訪回答！', 'success');
+            } catch (e) {
+                showToast('複製失敗，請手動選取文字複製', 'warning');
             }
-            document.body.removeChild(tempInput);
-
-            if (copied) {
-                if (!silent) {
-                    showToast('✅ 已成功複製全部回答！請直接貼上 LINE 傳給老師', 'success');
-                }
-            } else if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text).then(() => {
-                    if (!silent) showToast('✅ 已成功複製全部回答！請直接貼上 LINE 傳給老師', 'success');
-                }).catch(() => {
-                    showToast('請長按上方文字框全選複製', 'warning');
-                });
-            } else {
-                showToast('請長按上方文字框全選複製', 'warning');
-            }
+            document.body.removeChild(tempArea);
         }
 
         function downloadHtmlReportWithPhotos() {
             const p = appState.profile;
-            const title = `職人匠心專訪_${p.trade || '工科技藝競賽'}_${p.name || '選手'}`;
-            const bodyHtml = buildVisualArticleHtml();
+            const name = escapeHTML(p.name || '受訪選手');
+            const trade = escapeHTML(p.trade || '工科技藝競賽');
+            const visualBody = buildVisualArticleHtml();
             const fullHtml = `<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${escapeHTML(title)}</title>
+<title>國立嘉義高工專訪專刊｜${trade} - ${name}</title>
 <script src="https://cdn.tailwindcss.com"><\/script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
-<style>
-  body { font-family: 'Noto Sans TC', sans-serif; background-color: #FAF8F5; color: #1E242B; }
-  .font-serif { font-family: 'Noto Serif TC', serif; }
-  @media print { body { background-color: #FFFFFF; } .no-print { display: none; } }
-</style>
+<style>body{font-family:'Noto Sans TC',sans-serif;background:#FAF8F5;color:#1E242B;}.font-serif{font-family:'Noto Serif TC',serif;}@media print{.no-print{display:none!important;}}</style>
 </head>
-<body class="py-8 px-4">
-  <div class="max-w-3xl mx-auto mb-4 flex justify-end no-print">
-    <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-amber-600 text-white text-sm font-bold shadow">列印 / 另存為 PDF 專刊</button>
-  </div>
-  <article class="max-w-3xl mx-auto bg-[#FAF8F5] border border-slate-200 rounded-2xl p-6 sm:p-10 shadow-sm space-y-6">
-    ${bodyHtml}
-  </article>
+<body class="p-4 sm:p-8 max-w-4xl mx-auto space-y-6">
+<div class="no-print flex justify-end mb-4">
+<button onclick="window.print()" class="px-4 py-2 rounded-xl bg-amber-600 text-white font-bold text-sm shadow">🖨️ 列印 / 另存為 PDF 專刊</button>
+</div>
+${visualBody}
 </body>
 </html>`;
-            const fileName = `${title}_${new Date().toISOString().slice(0,10)}.html`;
             const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = fileName;
+            a.download = `國立嘉義高工專訪_${trade}_${name}.html`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast(`已匯出含照片圖文專刊：${fileName}`, 'success');
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+            showToast('已下載含照片專刊 HTML 檔！', 'success');
         }
 
-        function downloadArticleFile(ext) {
-            const content = document.getElementById('generated-article-textarea').value;
+        // 動態組裝寄信參數（收件人固定為 t199402023@cyivs.cy.edu.tw）
+        function getTeacherEmailPayload() {
+            const teacherEmail = 't199402023@cyivs.cy.edu.tw';
             const p = appState.profile;
-            const fileName = `採訪紀錄_${p.trade || '技藝競賽'}_${p.name || '選手'}_${new Date().toISOString().slice(0,10)}.${ext}`;
-            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast(`已下載檔案：${fileName}`, 'success');
+            const trade = p.trade || '工科技藝競賽';
+            const classDept = p.school || '';
+            const name = p.name || '選手';
+            const subject = `【國立嘉義高工選手專訪】${trade} - ${classDept} ${name}`.trim();
+            const bodyText = buildArticleDraft();
+
+            // 同時先幫學生複製一份全文到剪貼簿，防止手機系統截斷過長信件內文
+            try {
+                const tempArea = document.createElement('textarea');
+                tempArea.value = bodyText;
+                document.body.appendChild(tempArea);
+                tempArea.select();
+                tempArea.setSelectionRange(0, 99999);
+                document.execCommand('copy');
+                document.body.removeChild(tempArea);
+            } catch (e) {}
+
+            const safeBody = bodyText.length > 1400
+                ? bodyText.slice(0, 1400) + '\n\n...（完整專訪全文已自動複製到剪貼簿！請記得按迴紋針📎夾帶剛匯出的圖文 PDF 專刊檔一起寄出喔！）'
+                : bodyText + '\n\n（溫馨提醒：請點選迴紋針📎夾帶剛匯出的圖文 PDF 專刊檔一起寄給老師！）';
+
+            return { teacherEmail, subject, safeBody };
         }
 
-        // ==========================================
-        // 10. 重置與手機分頁切換、工具函式
-        // ==========================================
-        // 老師可在此設定收件信箱（留空則會自動彈出設定或喚起手機分享/郵件直接寄出）
-        const TEACHER_RECEIVE_EMAIL = ''; // 老師若下載此 HTML，可在此單引號內填入您的 Email，例如 'teacher@gmail.com'
+        // 手機 / 電腦通用實體 mailto 連結更新（100% 不會被瀏覽器彈出視窗阻擋）
+        function prepareMailtoLink(anchorEl) {
+            const { teacherEmail, subject, safeBody } = getTeacherEmailPayload();
+            anchorEl.href = `mailto:${teacherEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(safeBody)}`;
+            showToast(`✉️ 正在開啟郵件程式（收件人：${teacherEmail}），請記得夾帶剛下載的圖文 PDF 檔！`, 'success');
+        }
 
-        async function submitDirectlyToTeacher() {
+        // 電腦網頁版 Gmail 實體超連結更新
+        function prepareWebGmailLink(anchorEl) {
+            const { teacherEmail, subject, safeBody } = getTeacherEmailPayload();
+            anchorEl.href = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(teacherEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(safeBody)}`;
+            showToast(`✉️ 正在開啟網頁版 Gmail（收件人：${teacherEmail}），請記得夾帶 PDF 檔！`, 'success');
+        }
+
+        // 一鍵生成「圖文並茂 PDF 專刊」並支援手機直接夾帶 PDF 檔傳給老師 (LINE / Gmail / AirDrop)
+        async function exportAndSharePdf() {
             const p = appState.profile;
-            if (!p.name) {
-                showToast('請先在第一步填寫「選手姓名」再送出喔！', 'warning');
-                document.getElementById('input-name').focus();
-                return;
-            }
+            const fileName = `嘉義高工專訪_${p.trade || '工科技藝競賽'}_${p.name || '選手'}.pdf`;
 
-            const fullReportText = buildArticleDraft();
-
-            // 若有設定老師信箱，透過免後端 FormSubmit AJAX 直接靜默送出到老師信箱！
-            if (TEACHER_RECEIVE_EMAIL && TEACHER_RECEIVE_EMAIL.includes('@')) {
-                showToast('正在傳送專訪資料給老師，請稍候...', 'info');
-                try {
-                    const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(TEACHER_RECEIVE_EMAIL)}`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json'
-                        },
-                        body: JSON.stringify({
-                            _subject: `【嘉義高工選手專訪】${p.trade || ''} - ${p.name}`,
-                            選手姓名: p.name,
-                            參賽類別: p.trade || '未填寫',
-                            科別與班級: p.school || '未填寫',
-                            指導老師: p.mentor || '未填寫',
-                            獲獎榮譽: p.award || '未填寫',
-                            完整專訪內容: fullReportText
-                        })
-                    });
-                    if (res.ok) {
-                        showToast('🎉 送出成功！你的專訪回答已經直接傳給老師了！', 'success');
-                        openArticleModal();
-                        return;
-                    }
-                } catch (err) {
-                    console.warn('AJAX 傳送失敗，改用備援傳送方式', err);
-                }
-            }
-
-            // 未設定信箱或離線時：展開結果並直接喚起手機原生分享（LINE / 郵件）
+            // 先展開預覽區並切到圖文並茂模式
             openArticleModal();
-            setTimeout(() => {
-                shareArticleMobileNative();
-            }, 250);
-        }
+            switchArticleModalTab('visual');
 
-        function resetAllConfirm() {
-            document.getElementById('confirm-modal').classList.remove('hidden');
-        }
-
-        function closeConfirmModal() {
-            document.getElementById('confirm-modal').classList.add('hidden');
-        }
-
-        function executeResetAll() {
-            closeConfirmModal();
-            resetTimer();
-            appState.profile = { name: '', trade: '', school: '', mentor: '', award: '' };
-            appState.photos = [];
-            appState.outline = getInitialFullQuestionSet();
-            saveToLocalStorage();
-            syncProfileInputs();
-            renderPhotos();
-            renderQuestionBank();
-            renderOutline();
-            showToast('已清空資料並載入全新問題表單！', 'info');
-        }
-
-        function switchMobileView(view) {
-            const bankPanel = document.getElementById('panel-question-bank');
-            const notesPanel = document.getElementById('panel-interview-notes');
-            const tabBank = document.getElementById('mob-tab-bank');
-            const tabNotes = document.getElementById('mob-tab-notes');
-
-            if (view === 'bank') {
-                bankPanel.classList.remove('hidden');
-                notesPanel.classList.add('hidden');
-                tabBank.className = 'flex-1 py-2.5 text-sm font-bold text-amber-600 border-b-2 border-amber-600 flex items-center justify-center gap-1.5';
-                tabNotes.className = 'flex-1 py-2.5 text-sm font-medium text-slate-500 flex items-center justify-center gap-1.5';
-            } else {
-                bankPanel.classList.add('hidden');
-                notesPanel.classList.remove('hidden');
-                tabNotes.className = 'flex-1 py-2.5 text-sm font-bold text-amber-600 border-b-2 border-amber-600 flex items-center justify-center gap-1.5';
-                tabBank.className = 'flex-1 py-2.5 text-sm font-medium text-slate-500 flex items-center justify-center gap-1.5';
+            const btn = document.getElementById('btn-export-pdf-main');
+            const originalHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<i class="ph-bold ph-spinner animate-spin text-xl"></i><span>正在排版生成圖文 PDF，請稍候...</span>`;
             }
-        }
+            showToast('⏳ 正在將照片與問答排入 PDF 專刊，請稍候幾秒...', 'info');
 
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            const colors = {
-                success: 'bg-slate-900 text-white border-l-4 border-emerald-400',
-                warning: 'bg-slate-900 text-white border-l-4 border-amber-400',
-                info: 'bg-slate-900 text-white border-l-4 border-blue-400'
-            };
-            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2 transition-all transform translate-y-2 opacity-0`;
-            toast.innerHTML = `<i class="ph-fill ph-info text-amber-400 text-base"></i><span>${escapeHTML(message)}</span>`;
-            container.appendChild(toast);
+            try {
+                // 建立專屬用於 PDF 輸出的離屏高質感容器，確保 A4 寬度完美不裁切
+                const pdfContainer = document.createElement('div');
+                pdfContainer.style.width = '760px';
+                pdfContainer.style.padding = '28px';
+                pdfContainer.style.backgroundColor = '#FAF8F5';
+                pdfContainer.style.color = '#1E242B';
+                pdfContainer.style.fontFamily = '"Noto Sans TC", sans-serif';
+                pdfContainer.innerHTML = buildVisualArticleHtml();
+                document.body.appendChild(pdfContainer);
 
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-y-2', 'opacity-0');
-            });
+                if (typeof html2pdf !== 'undefined') {
+                    const opt = {
+                        margin: [10, 10, 10, 10],
+                        filename: fileName,
+                        image: { type: 'jpeg', quality: 0.92 },
+                        html2canvas: { scale: 2, useCORS: true, logging: false },
+                        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                        pagebreak: { mode: ['css', 'legacy'] }
+                    };
 
-            setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-y-2');
-                setTimeout(() => toast.remove(), 300);
-            }, 2800);
-        }
+                    // 生成 PDF Blob
+                    const pdfBlob = await html2pdf().set(opt).from(pdfContainer).outputPdf('blob');
+                    document.body.removeChild(pdfContainer);
 
-        function escapeHTML(str) {
-            if (!str) return '';
-            return str.replace(/[&<>'"]/g, tag => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
-            }[tag]));
-        }
+                    // 嘗試使用手機系統原生分享夾帶「實體 PDF 檔案」直接傳進 LINE 或 Email
+                    const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+                    if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+                        try {
+                            await navigator.share({
+                                title: fileName,
+                                text: `國立嘉義高工選手專訪圖文專刊（${p.name || '選手'}）`,
+                                files: [pdfFile]
+                            });
+                            showToast('🎉 已成功透過手機傳送「圖文並茂 PDF 專刊」給老師！', 'success');
+                            return;
+                        } catch (shareErr) {
+                            if (shareErr.name === 'AbortError') return;
+                        }
+                    }
 
-        function escapeAttr(str) {
-            if (!str) return '';
-            return str.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-        }
-
-        // ==========================================
-        // 11. 產生專屬 QR Code 分享給學生掃描模組
-        // ==========================================
-        let qrCodeInstance = null;
-
-        function isSandboxInternalUrl(url) {
-            if (!url) return true;
-            return url.includes('googleusercontent') ||
-                   url.includes('about:srcdoc') ||
-                   url.startsWith('blob:') ||
-                   url.startsWith('file:') ||
-                   url.includes('localhost') ||
-                   url.includes('127.0.0.1');
-        }
-
-        function openQrModal() {
-            const modal = document.getElementById('qr-share-modal');
-            const urlInput = document.getElementById('qr-url-input');
-            modal.classList.remove('hidden');
-
-            const currentHref = window.location.href;
-            if (!urlInput.value && !isSandboxInternalUrl(currentHref)) {
-                urlInput.value = currentHref;
-                generateQrCodeFromInput();
-            } else if (!urlInput.value) {
-                // 在預覽環境中直接生成免空間的題目 QR Code
-                generatePlainQuestionsQr();
-            }
-        }
-
-        // 免任何外部網頁空間：直接將嘉工專訪題目壓縮成 QR Code，學生掃描即可直接看到題目
-        function generatePlainQuestionsQr() {
-            const container = document.getElementById('qrcode-canvas-box');
-            const hint = document.getElementById('qr-status-hint');
-            const qList = appState.outline.map((item, idx) => `${idx + 1}.${item.question}`).join('\n');
-            const payload = `【國立嘉義高工｜工科技藝競賽選手專訪】\n請填寫：姓名、參賽類別、科別班級、指導老師、獲獎名次\n\n專訪題目：\n${qList}`;
-
-            container.innerHTML = '';
-            if (typeof QRCode !== 'undefined') {
-                try {
-                    qrCodeInstance = new QRCode(container, {
-                        text: payload,
-                        width: 220,
-                        height: 220,
-                        colorDark: '#0F172A',
-                        colorLight: '#FFFFFF',
-                        correctLevel: QRCode.CorrectLevel.L
-                    });
-                    hint.textContent = '✅ 已直接生成題目 QR Code！免網站空間、免密碼，學生掃描直接看題目';
-                    hint.className = 'text-xs text-emerald-700 font-bold max-w-xs';
-                    showToast('已生成免空間題目 QR Code！', 'success');
-                } catch (e) {
-                    hint.textContent = '題目字數過多，請刪減 1~2 題後再試';
-                    hint.className = 'text-xs text-red-600 font-bold max-w-xs';
+                    // 電腦版或不支援檔案分享的瀏覽器：直接自動下載實體 PDF 檔案
+                    const pdfUrl = URL.createObjectURL(pdfBlob);
+                    const a = document.createElement('a');
+                    a.href = pdfUrl;
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(pdfUrl), 3000);
+                    showToast(`🎉 已下載圖文並茂 PDF 專刊：${fileName}（可直接傳進 LINE）`, 'success');
+                } else {
+                    document.body.removeChild(pdfContainer);
+                    window.print();
+                }
+            } catch (err) {
+                console.error('PDF 生成失敗:', err);
+                showToast('PDF 排版遇到限制，為您改用列印存成 PDF！', 'warning');
+                window.print();
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
                 }
             }
         }
@@ -2339,6 +2203,83 @@
                 showToast('已下載高畫質 QR Code 圖片！可直接投影或列印', 'success');
             };
             qrImg.src = dataUrl;
+        }
+
+        // ==========================================
+        // 10. 通用工具函式：清空重置、行動版切換、Toast 與跳脫字元
+        // ==========================================
+        function resetAllConfirm() {
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        function executeResetAll() {
+            appState.profile = { name: '', trade: '', school: '', mentor: '', award: '' };
+            appState.photos = [];
+            appState.outline = getInitialFullQuestionSet();
+            saveToLocalStorage();
+            syncProfileInputs();
+            renderPhotos();
+            renderQuestionBank();
+            renderOutline();
+            closeConfirmModal();
+            closeArticleModal();
+            showToast('已清空所有資料，可重新填寫！', 'success');
+        }
+
+        function switchMobileView(view) {
+            const bankPanel = document.getElementById('panel-question-bank');
+            const notesPanel = document.getElementById('panel-interview-notes');
+            const tabBank = document.getElementById('mob-tab-bank');
+            const tabNotes = document.getElementById('mob-tab-notes');
+            if (view === 'bank') {
+                bankPanel.classList.remove('hidden');
+                bankPanel.classList.add('flex');
+                notesPanel.classList.add('hidden');
+                tabBank.className = 'flex-1 py-2.5 text-sm font-bold text-amber-600 border-b-2 border-amber-600 flex items-center justify-center gap-1.5';
+                tabNotes.className = 'flex-1 py-2.5 text-sm font-medium text-slate-500 flex items-center justify-center gap-1.5';
+            } else {
+                bankPanel.classList.add('hidden');
+                bankPanel.classList.remove('flex');
+                notesPanel.classList.remove('hidden');
+                tabNotes.className = 'flex-1 py-2.5 text-sm font-bold text-amber-600 border-b-2 border-amber-600 flex items-center justify-center gap-1.5';
+                tabBank.className = 'flex-1 py-2.5 text-sm font-medium text-slate-500 flex items-center justify-center gap-1.5';
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-900 text-emerald-100 border-emerald-700',
+                warning: 'bg-amber-900 text-amber-100 border-amber-700',
+                info: 'bg-slate-900 text-white border-slate-700'
+            };
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition-all transform translate-y-0 opacity-100 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="ph-fill ${type === 'success' ? 'ph-check-circle text-emerald-400' : type === 'warning' ? 'ph-warning text-amber-400' : 'ph-info text-amber-300'} text-lg shrink-0"></i><span>${escapeHTML(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function escapeAttr(str) {
+            return escapeHTML(str);
         }
     </script>
 </body>
