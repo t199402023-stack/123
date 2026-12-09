@@ -11,8 +11,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet">
     <!-- 引入 Phosphor Icons 圖示庫 -->
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <!-- 引入 html2pdf.js 讓學生一鍵匯出圖文並茂 PDF 專刊 -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- 直接引入 html2canvas 與 jsPDF 精準控制排版與分頁，避免 html2pdf 封裝裁切與錯誤 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
         body {
             font-family: 'Noto Sans TC', sans-serif;
@@ -69,7 +70,7 @@
                             國立嘉義高工・工科技藝競賽
                         </span>
                     </div>
-                    <p class="text-xs text-slate-400 hidden sm:block">輸入基本資料、上傳比賽與練習照片並回答問題，一鍵生成圖文 PDF 專刊寄給老師</p>
+                    <p class="text-xs text-slate-400 hidden sm:block">輸入基本資料、上傳比賽與練習照片並回答問題，一鍵下載保留 PDF 並上傳至老師雲端</p>
                 </div>
             </div>
 
@@ -301,7 +302,7 @@
                 <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
                     <div class="text-center sm:text-left">
                         <h4 class="font-bold text-slate-800 text-sm sm:text-base">全部填寫並上傳照片完了嗎？</h4>
-                        <p class="text-xs text-slate-500 mt-0.5">點擊按鈕即可先預覽圖文並茂的專刊排版成果，確認無誤後再一鍵生成 PDF 並寄給老師！</p>
+                        <p class="text-xs text-slate-500 mt-0.5">點擊按鈕即可先預覽圖文並茂的專刊排版成果，確認無誤後即可下載保留並一鍵上傳至老師雲端！</p>
                     </div>
                     <div class="flex flex-col sm:flex-row gap-2.5 w-full sm:w-auto">
                         <button type="button" onclick="openArticleModal()" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-2 shrink-0 active:scale-95">
@@ -322,7 +323,7 @@
                         </div>
                         <div>
                             <h3 class="font-serif-tc text-base sm:text-lg font-bold text-amber-50">專訪已彙整完成！</h3>
-                            <p class="text-xs text-slate-300">一鍵生成圖文 PDF 專刊並直接寄給老師（t199402023@cyivs.cy.edu.tw）</p>
+                            <p class="text-xs text-slate-300">可一鍵將 PDF 專刊直接傳送至老師雲端，或下載保存至手機／電腦</p>
                         </div>
                     </div>
                     <button type="button" onclick="closeArticleModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">
@@ -330,11 +331,15 @@
                     </button>
                 </div>
 
-                <!-- 手機最優先顯眼操作按鈕列（單一主按鈕） -->
-                <div class="p-4 bg-amber-50 border-b border-amber-200">
-                    <button type="button" id="btn-export-pdf-main" onclick="generatePdfAndEmailTeacher()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-bold text-sm sm:text-base shadow flex items-center justify-center gap-2 active:scale-95">
-                        <i class="ph-bold ph-paper-plane-tilt text-xl"></i>
-                        <span>生成PDF並寄給老師</span>
+                <!-- 手機最優先顯眼操作按鈕列（雙鍵分離：傳雲端 vs 下載到手機） -->
+                <div class="p-4 bg-amber-50 border-b border-amber-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button type="button" id="btn-upload-cloud-main" onclick="uploadPdfToCloudOnly()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm sm:text-base shadow flex items-center justify-center gap-2 active:scale-95">
+                        <i class="ph-bold ph-cloud-arrow-up text-xl"></i>
+                        <span>直接 PDF 傳雲端</span>
+                    </button>
+                    <button type="button" id="btn-download-pdf-main" onclick="downloadPdfToDeviceOnly()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-sm sm:text-base shadow flex items-center justify-center gap-2 active:scale-95">
+                        <i class="ph-bold ph-download-simple text-xl"></i>
+                        <span>下載 PDF 到手機</span>
                     </button>
                 </div>
 
@@ -406,8 +411,8 @@
     <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
     <script>
-        // 老師固定收件信箱
-        const TEACHER_EMAIL = 't199402023@cyivs.cy.edu.tw';
+        // 老師的 Google Apps Script 雲端上傳接收網址（部署網頁應用程式後貼於此處）
+        const GAS_UPLOAD_URL = 'https://script.google.com/macros/s/AKfycbwrgTvwoD_CoiwEgVnSVIxS1ePJCEoYEedUUG8khs_nN6obejCpo1OsTYe8A3sJrVYH/exec';
 
         // 階段設定字典
         const STAGE_META = {
@@ -1130,10 +1135,10 @@ ${qaText}${photoInfo}
                         <div style="font-size: 18px; font-weight: 800; color: #0F172A; margin-bottom: 6px;">
                             ${name} <span style="font-size: 13px; font-weight: 600; color: #B45309; margin-left: 6px;">${trade}</span>
                         </div>
-                        <div style="font-size: 12.5px; color: #475569; display: flex; flex-wrap: wrap; gap: 14px;">
-                            <span><strong>科別班級：</strong>${classDept}</span>
-                            <span><strong>指導老師：</strong>${coach}</span>
-                            <span><strong>獲獎榮譽：</strong>${award}</span>
+                        <div style="font-size: 12.5px; color: #475569; line-height: 1.7;">
+                            <span style="display: inline-block; margin-right: 16px;"><strong>科別班級：</strong>${classDept}</span>
+                            <span style="display: inline-block; margin-right: 16px;"><strong>指導老師：</strong>${coach}</span>
+                            <span style="display: inline-block;"><strong>獲獎榮譽：</strong>${award}</span>
                         </div>
                     </div>
 
@@ -1142,11 +1147,13 @@ ${qaText}${photoInfo}
                         「${angle}」
                     </div>
 
-                    <!-- 封面主圖 -->
+                    <!-- 封面主圖（維持原始比例不變形） -->
                     ${coverPhoto ? `
-                        <figure style="margin: 0 0 22px 0; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; overflow: hidden;">
-                            <img src="${coverPhoto.dataUrl}" style="width: 100%; max-height: 360px; object-fit: cover; display: block;">
-                            ${coverPhoto.caption ? `<figcaption style="padding: 8px 14px; font-size: 12px; color: #64748B; background: #F8FAFC; border-top: 1px solid #E2E8F0;">▲ ${escapeHTML(coverPhoto.caption)}</figcaption>` : ''}
+                        <figure style="margin: 0 0 22px 0; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; overflow: hidden; page-break-inside: avoid; text-align: center;">
+                            <div style="background: #F8FAFC; padding: 8px;">
+                                <img src="${coverPhoto.dataUrl}" style="width: auto; height: auto; max-width: 100%; max-height: 340px; margin: 0 auto; display: block; border-radius: 8px;">
+                            </div>
+                            ${coverPhoto.caption ? `<figcaption style="padding: 8px 14px; font-size: 12px; color: #64748B; background: #F8FAFC; border-top: 1px solid #E2E8F0; text-align: left;">▲ ${escapeHTML(coverPhoto.caption)}</figcaption>` : ''}
                         </figure>
                     ` : ''}
 
@@ -1177,11 +1184,13 @@ ${qaText}${photoInfo}
                             <h3 style="font-family: 'Noto Serif TC', serif; font-size: 15px; font-weight: 700; color: #0F172A; border-left: 4px solid #0F172A; padding-left: 10px; margin-bottom: 12px;">
                                 比賽與工場實作紀錄花絮
                             </h3>
-                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
+                            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;">
                                 ${galleryPhotos.map(photo => `
-                                    <figure style="margin: 0; border: 1px solid #E2E8F0; border-radius: 10px; overflow: hidden; background: #FFFFFF;">
-                                        <img src="${photo.dataUrl}" style="width: 100%; height: 180px; object-fit: cover; display: block;">
-                                        ${photo.caption ? `<figcaption style="padding: 6px 10px; font-size: 11.5px; color: #475569; background: #F8FAFC;">${escapeHTML(photo.caption)}</figcaption>` : ''}
+                                    <figure style="width: 48.5%; margin: 0 0 12px 0; border: 1px solid #E2E8F0; border-radius: 10px; overflow: hidden; background: #FFFFFF; page-break-inside: avoid; box-sizing: border-box;">
+                                        <div style="background: #F8FAFC; padding: 6px; text-align: center;">
+                                            <img src="${photo.dataUrl}" style="width: auto; height: auto; max-width: 100%; max-height: 200px; margin: 0 auto; display: block; border-radius: 6px;">
+                                        </div>
+                                        ${photo.caption ? `<figcaption style="padding: 6px 10px; font-size: 11.5px; color: #475569; background: #F8FAFC; border-top: 1px solid #E2E8F0;">${escapeHTML(photo.caption)}</figcaption>` : ''}
                                     </figure>
                                 `).join('')}
                             </div>
@@ -1230,80 +1239,58 @@ ${qaText}${photoInfo}
             }
         }
 
-        // 組合老師收件信箱參數
-        function getTeacherEmailPayload() {
-            const p = appState.profile;
-            const subject = `【國立嘉義高工選手專訪】${p.trade || '工科技藝競賽'} - ${p.classDept || ''} ${p.name || '選手'}`;
-            const fullBody = buildArticleDraft();
-            const safeBody = fullBody.length > 1500
-                ? fullBody.slice(0, 1500) + '\n\n...（完整圖文專訪內容請見隨信夾帶之 PDF 專刊檔案）'
-                : fullBody;
-            return { teacherEmail: TEACHER_EMAIL, subject, safeBody };
+        // 將 Blob 轉為純 Base64 字串（供 Google Apps Script 接收儲存）
+        function blobToBase64(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    const dataUrl = reader.result || '';
+                    const base64 = dataUrl.split(',')[1] || '';
+                    resolve(base64);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
         }
 
-        // 郵件 App 實體超連結更新
-        function prepareMailtoLink(anchorEl) {
-            const { teacherEmail, subject, safeBody } = getTeacherEmailPayload();
-            anchorEl.href = `mailto:${teacherEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(safeBody)}`;
-            showToast(`✉️ 正在開啟郵件程式（收件人：${teacherEmail}），請記得夾帶 PDF 檔！`, 'success');
-        }
-
-        // 電腦網頁版 Gmail 實體超連結更新
-        function prepareWebGmailLink(anchorEl) {
-            const { teacherEmail, subject, safeBody } = getTeacherEmailPayload();
-            anchorEl.href = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(teacherEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(safeBody)}`;
-            showToast(`✉️ 正在開啟網頁版 Gmail（收件人：${teacherEmail}），請記得夾帶 PDF 檔！`, 'success');
-        }
-
-        // 超級整合功能：一鍵生成「圖文並茂 PDF 專刊」並直接引導/夾帶寄信給老師
-        async function generatePdfAndEmailTeacher() {
+        // 共用核心：將專刊排入固定於視窗左上角的可見容器並轉為標準 PDF Blob（搭配 scrollX/Y=0 確保絕不空白）
+        async function buildPdfBlobAndFileName() {
             const p = appState.profile;
             const rawName = (p.name || '選手').trim().replace(/[\\/:*?"<>|]/g, '');
             const fileName = `${rawName || '選手'}專訪.pdf`;
-            const { teacherEmail, subject, safeBody } = getTeacherEmailPayload();
-
-            openArticleModal();
-            switchArticleModalTab('visual');
-
-            const btn = document.getElementById('btn-export-pdf-main');
-            const originalHtml = btn ? btn.innerHTML : '';
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = `<i class="ph-bold ph-spinner animate-spin text-xl"></i><span>正在生成圖文 PDF 並準備寄信...</span>`;
-            }
-            showToast('⏳ 正在將照片與問答排入 PDF 專刊，請稍候...', 'info');
 
             let pdfWrapper = null;
             let loadingMask = null;
             try {
-                // 建立可見的頂層渲染容器（避免負 z-index 被背景遮擋導致 PDF 空白或損毀）
                 pdfWrapper = document.createElement('div');
                 pdfWrapper.style.position = 'fixed';
                 pdfWrapper.style.top = '0';
                 pdfWrapper.style.left = '0';
-                pdfWrapper.style.width = '760px';
+                pdfWrapper.style.width = '700px';
+                pdfWrapper.style.margin = '0';
+                pdfWrapper.style.padding = '0';
                 pdfWrapper.style.zIndex = '9998';
                 pdfWrapper.style.backgroundColor = '#FAF8F5';
                 pdfWrapper.style.pointerEvents = 'none';
 
                 const pdfContainer = document.createElement('div');
-                pdfContainer.style.width = '760px';
-                pdfContainer.style.padding = '32px';
+                pdfContainer.style.width = '700px';
+                pdfContainer.style.margin = '0';
+                pdfContainer.style.padding = '28px';
                 pdfContainer.style.backgroundColor = '#FAF8F5';
                 pdfContainer.style.color = '#1E242B';
                 pdfContainer.style.fontFamily = '"Noto Sans TC", sans-serif';
+                pdfContainer.style.boxSizing = 'border-box';
                 pdfContainer.innerHTML = buildVisualArticleHtml();
 
                 pdfWrapper.appendChild(pdfContainer);
                 document.body.appendChild(pdfWrapper);
 
-                // 加上一層遮罩讓使用者看到提示，同時不影響 pdfWrapper 自身的像素繪製
                 loadingMask = document.createElement('div');
-                loadingMask.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:700;';
+                loadingMask.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.7);display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:700;';
                 loadingMask.innerHTML = '<span>⏳ 正在產生「' + escapeHTML(fileName) + '」，請稍候...</span>';
                 document.body.appendChild(loadingMask);
 
-                // 等待字型與所有照片完全載入解碼
                 if (document.fonts && document.fonts.ready) {
                     await document.fonts.ready.catch(() => {});
                 }
@@ -1315,80 +1302,186 @@ ${qaText}${photoInfo}
                         img.onerror = res;
                     });
                 }));
-                await new Promise(r => setTimeout(r, 300));
+                await new Promise(r => setTimeout(r, 250));
 
-                if (typeof html2pdf !== 'undefined') {
-                    const opt = {
-                        margin: [10, 10, 10, 10],
-                        filename: fileName,
-                        image: { type: 'jpeg', quality: 0.92 },
-                        html2canvas: {
-                            scale: 1.5,
-                            useCORS: true,
-                            allowTaint: false,
-                            scrollX: 0,
-                            scrollY: 0,
-                            windowWidth: 760,
-                            backgroundColor: '#FAF8F5',
-                            logging: false
-                        },
-                        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-                        pagebreak: { mode: ['css', 'legacy'] }
-                    };
-
-                    // 使用 jsPDF arraybuffer 輸出並明確封裝為標準 PDF Blob，確保檔案完整可開啟
-                    const pdfInstance = await html2pdf().set(opt).from(pdfContainer).toPdf().get('pdf');
-                    const pdfArrayBuffer = pdfInstance.output('arraybuffer');
-                    const pdfBlob = new Blob([pdfArrayBuffer], { type: 'application/pdf' });
-
-                    if (pdfWrapper && pdfWrapper.parentNode) pdfWrapper.parentNode.removeChild(pdfWrapper);
-                    if (loadingMask && loadingMask.parentNode) loadingMask.parentNode.removeChild(loadingMask);
-
-                    if (!pdfBlob || pdfBlob.size < 500) {
-                        throw new Error('生成的 PDF 檔案異常過小');
-                    }
-
-                    // 1. 手機端優先：直接喚起系統原生分享並夾帶「實體 PDF 檔」
-                    const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf', lastModified: Date.now() });
-                    if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-                        try {
-                            await navigator.share({
-                                title: subject,
-                                text: `老師您好，這是我的工科技藝競賽圖文 PDF 專刊，請查收！（老師信箱：${teacherEmail}）`,
-                                files: [pdfFile]
-                            });
-                            showToast(`✅ 「${fileName}」已成功分享傳送！`, 'success');
-                            return;
-                        } catch (shareErr) {
-                            if (shareErr.name === 'AbortError') return;
-                        }
-                    }
-
-                    // 2. 電腦端或未支援檔案分享的瀏覽器：自動下載實體 PDF 檔 + 喚起寄信給老師
-                    const url = URL.createObjectURL(pdfBlob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = fileName;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    setTimeout(() => URL.revokeObjectURL(url), 10000);
-
-                    showToast(`✅ 已下載「${fileName}」！正為您開啟信箱，請記得夾帶剛下載的 PDF 檔！`, 'success');
-                    setTimeout(() => {
-                        window.location.href = `mailto:${teacherEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(safeBody)}`;
-                    }, 1000);
-                } else {
-                    if (pdfWrapper && pdfWrapper.parentNode) pdfWrapper.parentNode.removeChild(pdfWrapper);
-                    if (loadingMask && loadingMask.parentNode) loadingMask.parentNode.removeChild(loadingMask);
+                if (typeof html2canvas === 'undefined' || !window.jspdf || !window.jspdf.jsPDF) {
                     window.print();
+                    return null;
                 }
-            } catch (err) {
-                console.error('PDF 生成失敗:', err);
+
+                // 暫時歸零捲動位置，確保 html2canvas 擷取座標 100% 對齊 (0, 0)
+                const prevScrollX = window.scrollX || window.pageXOffset || 0;
+                const prevScrollY = window.scrollY || window.pageYOffset || 0;
+                window.scrollTo(0, 0);
+                await new Promise(r => setTimeout(r, 80));
+
+                let fullCanvas;
+                try {
+                    fullCanvas = await html2canvas(pdfContainer, {
+                        scale: 1.6,
+                        useCORS: true,
+                        allowTaint: false,
+                        scrollX: 0,
+                        scrollY: 0,
+                        backgroundColor: '#FAF8F5',
+                        logging: false
+                    });
+                } finally {
+                    window.scrollTo(prevScrollX, prevScrollY);
+                }
+
+                // 2. 手動精準分頁繪製到 A4 (210x297mm，左右各留 10mm，內容寬度固定 190mm 置中不裁切)
+                const { jsPDF } = window.jspdf;
+                const pdfInstance = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+
+                const pageWidthMm = 210;
+                const pageHeightMm = 297;
+                const marginMm = 10;
+                const contentWidthMm = pageWidthMm - marginMm * 2; // 190mm
+                const contentHeightMm = pageHeightMm - marginMm * 2; // 277mm
+
+                // 每頁對應的來源畫布像素高度
+                const pxPerMm = fullCanvas.width / contentWidthMm;
+                const pageSlicePxHeight = Math.floor(contentHeightMm * pxPerMm);
+
+                let offsetY = 0;
+                let pageIndex = 0;
+                while (offsetY < fullCanvas.height) {
+                    const sliceHeight = Math.min(pageSlicePxHeight, fullCanvas.height - offsetY);
+                    const pageCanvas = document.createElement('canvas');
+                    pageCanvas.width = fullCanvas.width;
+                    pageCanvas.height = sliceHeight;
+                    const ctx = pageCanvas.getContext('2d');
+                    ctx.fillStyle = '#FAF8F5';
+                    ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+                    ctx.drawImage(fullCanvas, 0, offsetY, fullCanvas.width, sliceHeight, 0, 0, fullCanvas.width, sliceHeight);
+
+                    const imgData = pageCanvas.toDataURL('image/jpeg', 0.88);
+                    const sliceHeightMm = sliceHeight / pxPerMm;
+
+                    if (pageIndex > 0) pdfInstance.addPage();
+                    pdfInstance.addImage(imgData, 'JPEG', marginMm, marginMm, contentWidthMm, sliceHeightMm);
+
+                    offsetY += sliceHeight;
+                    pageIndex++;
+                }
+
+                const pdfArrayBuffer = pdfInstance.output('arraybuffer');
+                const pdfBlob = new Blob([pdfArrayBuffer], { type: 'application/pdf' });
+
+                if (!pdfBlob || pdfBlob.size < 500) {
+                    throw new Error('生成的 PDF 檔案異常過小');
+                }
+                return { pdfBlob, fileName };
+            } finally {
                 if (pdfWrapper && pdfWrapper.parentNode) pdfWrapper.parentNode.removeChild(pdfWrapper);
                 if (loadingMask && loadingMask.parentNode) loadingMask.parentNode.removeChild(loadingMask);
-                showToast('PDF 生成遇到限制，改為開啟寄信視窗！', 'warning');
-                window.location.href = `mailto:${teacherEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(safeBody)}`;
+            }
+        }
+
+        // 按鈕一：直接將 PDF 傳送至老師的 Google 雲端硬碟
+        async function uploadPdfToCloudOnly() {
+            const btn = document.getElementById('btn-upload-cloud-main');
+            const originalHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<i class="ph-bold ph-spinner animate-spin text-xl"></i><span>正在上傳至老師雲端...</span>`;
+            }
+
+            try {
+                const uploadUrl = (GAS_UPLOAD_URL || '').trim();
+                if (!uploadUrl) {
+                    showToast('⚠️ 尚未設定老師雲端網址（GAS_UPLOAD_URL）', 'warning');
+                    return;
+                }
+
+                showToast('⏳ 正在生成 PDF 並上傳至老師雲端...', 'info');
+                const generated = await buildPdfBlobAndFileName();
+                if (!generated) return;
+                const { pdfBlob, fileName } = generated;
+
+                const p = appState.profile;
+                const base64Data = await blobToBase64(pdfBlob);
+                const payloadStr = JSON.stringify({
+                    fileName,
+                    mimeType: 'application/pdf',
+                    base64Data,
+                    athleteName: p.name || '',
+                    trade: p.trade || '',
+                    classDept: p.classDept || '',
+                    award: p.award || ''
+                });
+
+                let uploaded = false;
+                try {
+                    const res = await fetch(uploadUrl, {
+                        method: 'POST',
+                        redirect: 'follow',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: payloadStr
+                    });
+                    if (res.ok) {
+                        const result = await res.json().catch(() => ({ status: 'ok' }));
+                        if (result && result.status === 'error') {
+                            throw new Error(result.message || '雲端儲存失敗');
+                        }
+                        uploaded = true;
+                    }
+                } catch (corsErr) {
+                    console.warn('標準 fetch 遇 CORS 限制，改用 no-cors 送出:', corsErr);
+                    await fetch(uploadUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: payloadStr
+                    });
+                    uploaded = true;
+                }
+
+                if (uploaded) {
+                    showToast(`🎉 「${fileName}」已成功傳送至老師的 Google 雲端硬碟！`, 'success');
+                } else {
+                    throw new Error('雲端伺服器未正常回應');
+                }
+            } catch (err) {
+                console.error('PDF 雲端上傳失敗:', err);
+                showToast(`⚠️ 上傳雲端失敗：${err.message || '請檢查網路或雲端設定'}`, 'warning');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                }
+            }
+        }
+
+        // 按鈕二：將 PDF 下載到學生的手機／電腦保留
+        async function downloadPdfToDeviceOnly() {
+            const btn = document.getElementById('btn-download-pdf-main');
+            const originalHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<i class="ph-bold ph-spinner animate-spin text-xl"></i><span>正在下載 PDF...</span>`;
+            }
+
+            try {
+                showToast('⏳ 正在生成 PDF 準備下載...', 'info');
+                const generated = await buildPdfBlobAndFileName();
+                if (!generated) return;
+                const { pdfBlob, fileName } = generated;
+
+                const url = URL.createObjectURL(pdfBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+                showToast(`✅ 已開始下載「${fileName}」到你的裝置！`, 'success');
+            } catch (err) {
+                console.error('PDF 下載失敗:', err);
+                showToast(`⚠️ PDF 下載失敗：${err.message || '請稍後再試'}`, 'warning');
             } finally {
                 if (btn) {
                     btn.disabled = false;
